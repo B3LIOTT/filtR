@@ -152,7 +152,7 @@ func (m model) View() string {
 	b.WriteString("\n\n")
 
 	// Input section
-	inputLabel := labelStyle.Render("Texte:")
+	inputLabel := labelStyle.Render("Text:")
 	b.WriteString(inputLabel)
 	b.WriteString("\n")
 	b.WriteString(m.textInput.View())
