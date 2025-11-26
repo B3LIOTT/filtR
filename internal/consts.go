@@ -1,0 +1,58 @@
+package internal
+
+import "github.com/charmbracelet/lipgloss"
+
+const (
+	CharLimit = 1000 // Maximum number of characters allowed in the text input
+	BoxWidth  = 100  // Width of the text input box
+
+	// Keybindings
+	KEY_ShowEncoderMenu = "ctrl+e"
+	KEY_Exit            = "ctrl+c"
+	KEY_ExitEncoderMenu = "esc"
+	KEY_Copy            = "enter"
+	KEY_Clear           = "ctrl+u"
+)
+
+// Styles
+var (
+	titleStyle = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(lipgloss.Color("#FFD700")).
+			Background(lipgloss.Color("#1a1a2e")).
+			Padding(0, 1)
+
+	boxStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(lipgloss.Color("#00D9FF")).
+			Padding(1, 2).
+			Width(70)
+
+	labelStyle = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(lipgloss.Color("#00FF88"))
+
+	encodedStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FF88FF")).
+			Background(lipgloss.Color("#1a1a1a")).
+			Padding(0, 1)
+
+	helpStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#666666")).
+			Italic(true)
+
+	successStyle = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(lipgloss.Color("#00FF00"))
+
+	menuStyle = lipgloss.NewStyle().
+			Border(lipgloss.NormalBorder()).
+			BorderForeground(lipgloss.Color("#00D9FF")).
+			Padding(1, 2).
+			Width(30)
+
+	menuSelectedStyle = lipgloss.NewStyle().
+				Bold(true).
+				Foreground(lipgloss.Color("#000000")).
+				Background(lipgloss.Color("#00D9FF"))
+)
