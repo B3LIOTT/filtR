@@ -13,9 +13,7 @@ type Encoder struct {
 
 // ENCODERS ---------------------------------------------------------------
 
-// Encoders is a map of encoder name -> Encoder implementation.
-// Use Encoders[name].Encode(s) to encode a string, or iterate over
-// EncoderNames for a stable ordering.
+// List of available encoders
 var Encoders = []Encoder{
 	Base64Encoder(),
 	OctalEncoder(),
@@ -25,6 +23,7 @@ var Encoders = []Encoder{
 	SumOfPythonCHR(),
 }
 
+// Names of available encoders
 var EncoderNames = []string{
 	"Base64",
 	"Octal",
@@ -111,6 +110,7 @@ func SumOfPythonCHR() Encoder {
 
 // -------------------------------------------------------------------------
 
+// Getter method to encode input using the encoder
 func (e Encoder) Encode(input string) string {
 	return e.encode(input)
 }

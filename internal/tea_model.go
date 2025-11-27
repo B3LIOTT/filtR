@@ -23,12 +23,14 @@ type model struct {
 	encoderIndex    int
 }
 
+// Creates the initial Tea model
+// Default encoder is Base64
 func InitialModel() model {
 	ti := textinput.New()
 	ti.Placeholder = "Enter your text here..."
 	ti.Focus()
 	ti.CharLimit = CharLimit
-	ti.Width = BoxWidth
+	ti.Width = TiWidth
 
 	return model{
 		textInput: ti,
@@ -165,7 +167,7 @@ func (m model) View() string {
 
 	if m.encoded != "" {
 		// Wrap long encoded strings
-		wrapped := WrapText(m.encoded, 60)
+		wrapped := WrapText(m.encoded, 65)
 		encodedBox := encodedStyle.Render(wrapped)
 		b.WriteString(encodedBox)
 	} else {

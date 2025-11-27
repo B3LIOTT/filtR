@@ -2,6 +2,7 @@ package internal
 
 import "strings"
 
+// Wraps the input text to the specified width
 func WrapText(text string, width int) string {
 	if len(text) <= width {
 		return text
