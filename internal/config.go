@@ -13,6 +13,7 @@ const (
 	KEY_ExitEncoderMenu = "esc"
 	KEY_Copy            = "enter"
 	KEY_Clear           = "ctrl+u"
+	KEY_ToggleDecode    = "ctrl+d"
 )
 
 // Styles
@@ -45,6 +46,10 @@ var (
 	successStyle = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(lipgloss.Color("#00FF00"))
+
+	errorStyle = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(lipgloss.Color("#FF4444"))
 
 	menuStyle = lipgloss.NewStyle().
 			Border(lipgloss.NormalBorder()).

@@ -21,6 +21,9 @@ type model struct {
 	encoderName     string
 	showEncoderMenu bool
 	encoderIndex    int
+	// decode mode
+	isDecodeMode bool
+	decodeError  string
 }
 
 // Creates the initial Tea model
@@ -41,6 +44,8 @@ func InitialModel() model {
 		encoderIndex:    0,
 		encoded:         "",
 		copied:          false,
+		isDecodeMode:    false,
+		decodeError:     "",
 	}
 }
 
@@ -78,8 +83,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.encoderName = EncoderNames[m.encoderIndex]
 
 				// recompute encoded
-				if m.textInput.Value() != "" {
-					m.encoded = m.encoder.Encode(m.textInput.Value())
+				input := m.textInput.Value()
+				if input != "" {
+					if m.isDecodeMode {
+						decoded, err := m.encoder.Decode(input)
+						if err != nil {
+							m.decodeError = err.Error()
+							m.encoded = ""
+						} else {
+							m.encoded = decoded
+							m.decodeError = ""
+						}
+					} else {
+						m.encoded = m.encoder.Encode(input)
+						m.decodeError = ""
+					}
 				}
 				m.showEncoderMenu = false
 				return m, nil
@@ -93,6 +111,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.textInput.SetValue("")
 			m.encoded = ""
+			m.decodeError = ""
 			return m, nil
 
 		case KEY_Clear:
@@ -100,10 +119,34 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.textInput.SetValue("")
 			m.encoded = ""
 			m.copied = false
+			m.decodeError = ""
 
 		case KEY_ShowEncoderMenu:
 			// toggle encoder menu
 			m.showEncoderMenu = !m.showEncoderMenu
+			return m, nil
+
+		case KEY_ToggleDecode:
+			// toggle between encode and decode mode
+			m.isDecodeMode = !m.isDecodeMode
+			m.decodeError = ""
+			// recompute with new mode
+			input := m.textInput.Value()
+			if input != "" {
+				if m.isDecodeMode {
+					decoded, err := m.encoder.Decode(input)
+					if err != nil {
+						m.decodeError = err.Error()
+						m.encoded = ""
+					} else {
+						m.encoded = decoded
+					}
+				} else {
+					m.encoded = m.encoder.Encode(input)
+				}
+			} else {
+				m.encoded = ""
+			}
 			return m, nil
 		}
 
@@ -129,12 +172,25 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.textInput, cmd = m.textInput.Update(msg)
 	}
 
-	// Encode current input
+	// Encode or decode current input
 	input := m.textInput.Value()
 	if input != "" {
-		m.encoded = m.encoder.Encode(input)
+		if m.isDecodeMode {
+			decoded, err := m.encoder.Decode(input)
+			if err != nil {
+				m.decodeError = err.Error()
+				m.encoded = ""
+			} else {
+				m.encoded = decoded
+				m.decodeError = ""
+			}
+		} else {
+			m.encoded = m.encoder.Encode(input)
+			m.decodeError = ""
+		}
 	} else {
 		m.encoded = ""
+		m.decodeError = ""
 	}
 
 	return m, cmd
@@ -149,7 +205,11 @@ func (m model) View() string {
 	b.WriteString("\n\n")
 
 	// Current encoder info (use keybinding constant)
-	current := labelStyle.Render("Encoder:") + " " + m.encoderName + "  " + helpStyle.Render(fmt.Sprintf("(press '%s' to change)", KEY_ShowEncoderMenu))
+	modeStr := "Encode"
+	if m.isDecodeMode {
+		modeStr = "Decode"
+	}
+	current := labelStyle.Render("Encoder:") + " " + m.encoderName + " [" + modeStr + "]  " + helpStyle.Render(fmt.Sprintf("(press '%s' to change)", KEY_ShowEncoderMenu))
 	b.WriteString(current)
 	b.WriteString("\n\n")
 
@@ -161,12 +221,20 @@ func (m model) View() string {
 	b.WriteString("\n\n")
 
 	// Encoded section
-	encodedLabel := labelStyle.Render("Encoded:")
-	b.WriteString(encodedLabel)
+	if m.isDecodeMode {
+		encodedLabel := labelStyle.Render("Decoded:")
+		b.WriteString(encodedLabel)
+	} else {
+		encodedLabel := labelStyle.Render("Encoded:")
+		b.WriteString(encodedLabel)
+	}
 	b.WriteString("\n")
 
-	if m.encoded != "" {
-		// Wrap long encoded strings
+	// Show error if decoding failed
+	if m.decodeError != "" {
+		b.WriteString(errorStyle.Render("Error: " + m.decodeError))
+	} else if m.encoded != "" {
+		// Sanitize display text to remove non-printable characters
 		wrapped := WrapText(m.encoded, 65)
 		encodedBox := encodedStyle.Render(wrapped)
 		b.WriteString(encodedBox)
@@ -184,9 +252,10 @@ func (m model) View() string {
 
 	// Help text (built from keybinding constants)
 	helpStr := fmt.Sprintf(
-		"Press %s to copy to clipboard. Press %s to clear input. Press %s or %s to exit.",
+		"Press %s to copy to clipboard. Press %s to clear. Press %s to toggle decode. Press %s or %s to exit.",
 		KEY_Copy,
 		KEY_Clear,
+		KEY_ToggleDecode,
 		KEY_ExitEncoderMenu,
 		KEY_Exit,
 	)
