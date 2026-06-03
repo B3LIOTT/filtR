@@ -3,9 +3,8 @@ package internal
 import "github.com/charmbracelet/lipgloss"
 
 const (
-	CharLimit = 300 // Maximum number of characters allowed in the text input
-	TiWidth   = 300 // Width of the text input box, in characters
-	BoxWidth  = 70  // Window box width
+	CharLimit = 0    // No limit on characters allowed in the text input
+	TiWidth   = 300  // Width of the text input box, in characters
 
 	// Keybindings
 	KEY_ShowEncoderMenu = "ctrl+e"
@@ -27,8 +26,7 @@ var (
 	boxStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color("#00D9FF")).
-			Padding(1, 2).
-			Width(BoxWidth)
+			Padding(1, 2)
 
 	labelStyle = lipgloss.NewStyle().
 			Bold(true).

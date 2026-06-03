@@ -5,18 +5,20 @@ import (
 	"strings"
 
 	"github.com/atotto/clipboard"
-	"github.com/charmbracelet/bubbles/textinput"
+	"github.com/charmbracelet/bubbles/textarea"
+	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
 
 type model struct {
-	textInput textinput.Model
-	encoder   Encoder
-	encoded   string
-	copied    bool
-	width     int
-	height    int
+	textarea textarea.Model
+	viewport viewport.Model
+	encoder  Encoder
+	encoded  string
+	copied   bool
+	width    int
+	height   int
 	// encoder menu state
 	encoderName     string
 	showEncoderMenu bool
@@ -29,14 +31,21 @@ type model struct {
 // Creates the initial Tea model
 // Default encoder is Base64
 func InitialModel() model {
-	ti := textinput.New()
-	ti.Placeholder = "Enter your text here..."
-	ti.Focus()
-	ti.CharLimit = CharLimit
-	ti.Width = TiWidth
+	ta := textarea.New()
+	ta.Placeholder = "Enter your text here..."
+	ta.Focus()
+	ta.CharLimit = CharLimit
+	ta.SetWidth(40) // Start with a sensible width; will be updated by WindowSizeMsg
+	ta.SetHeight(5) // Larger input area
+	ta.ShowLineNumbers = false
+	ta.FocusedStyle.CursorLine = lipgloss.NewStyle() // Disable cursor line styling to keep it clean
+
+	vp := viewport.New(0, 0)
+	vp.Style = encodedStyle
 
 	return model{
-		textInput: ti,
+		textarea:        ta,
+		viewport:        vp,
 		// default encoder
 		encoder:         Base64Encoder(),
 		encoderName:     "Base64",
@@ -50,16 +59,38 @@ func InitialModel() model {
 }
 
 func (m model) Init() tea.Cmd {
-	return textinput.Blink
+	return textarea.Blink
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	var cmd tea.Cmd
+	var (
+		cmd  tea.Cmd
+		cmds []tea.Cmd
+	)
 
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+
+		// Update textarea dimensions
+		m.textarea.SetWidth(m.width - 10)
+
+		// Update viewport dimensions
+		vpWidth := m.width - 8
+		if vpWidth < 10 {
+			vpWidth = 10
+		}
+		m.viewport.Width = vpWidth
+
+		vpHeight := m.height - 20 // Reserve more space for textarea and other UI elements
+		if vpHeight < 5 {
+			vpHeight = 5
+		}
+		m.viewport.Height = vpHeight
+
+		// Update content with new width
+		m.updateEncoded()
 
 	case tea.KeyMsg:
 		// Global keys
@@ -83,25 +114,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.encoderName = EncoderNames[m.encoderIndex]
 
 				// recompute encoded
-				input := m.textInput.Value()
-				if input != "" {
-					if m.isDecodeMode {
-						decoded, err := m.encoder.Decode(input)
-						if err != nil {
-							m.decodeError = err.Error()
-							m.encoded = ""
-						} else {
-							m.encoded = decoded
-							m.decodeError = ""
-						}
-					} else {
-						m.encoded = m.encoder.Encode(input)
-						m.decodeError = ""
-					}
-				}
+				m.updateEncoded()
 				m.showEncoderMenu = false
 				return m, nil
 			}
+
+			// In textarea, Enter normally adds a newline.
+			// We can use Ctrl+Enter or a specific logic if we want to copy.
+			// For now, let's keep Enter as "copy" unless the user is typing?
+			// Bubbletea textarea handles Enter by default.
+			// Let's change copy key to Ctrl+S or keep Enter if not focused?
+			// Actually, let's keep KEY_Copy but be aware it might conflict.
+			// If we want KEY_Copy (Enter) to copy, we might need to intercept it before textarea.
 
 			if m.encoded != "" {
 				err := clipboard.WriteAll(m.encoded)
@@ -109,17 +133,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.copied = true
 				}
 			}
-			m.textInput.SetValue("")
+			m.textarea.SetValue("")
 			m.encoded = ""
 			m.decodeError = ""
+			m.viewport.SetContent("")
 			return m, nil
 
 		case KEY_Clear:
 			// Clear input
-			m.textInput.SetValue("")
+			m.textarea.SetValue("")
 			m.encoded = ""
 			m.copied = false
 			m.decodeError = ""
+			m.viewport.SetContent("")
 
 		case KEY_ShowEncoderMenu:
 			// toggle encoder menu
@@ -131,22 +157,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.isDecodeMode = !m.isDecodeMode
 			m.decodeError = ""
 			// recompute with new mode
-			input := m.textInput.Value()
-			if input != "" {
-				if m.isDecodeMode {
-					decoded, err := m.encoder.Decode(input)
-					if err != nil {
-						m.decodeError = err.Error()
-						m.encoded = ""
-					} else {
-						m.encoded = decoded
-					}
-				} else {
-					m.encoded = m.encoder.Encode(input)
-				}
-			} else {
-				m.encoded = ""
-			}
+			m.updateEncoded()
 			return m, nil
 		}
 
@@ -167,36 +178,77 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// Update text input only when encoder menu is not open
+	// Update textarea only when encoder menu is not open
 	if !m.showEncoderMenu {
-		m.textInput, cmd = m.textInput.Update(msg)
+		m.textarea, cmd = m.textarea.Update(msg)
+		cmds = append(cmds, cmd)
 	}
 
+	// Update viewport
+	m.viewport, cmd = m.viewport.Update(msg)
+	cmds = append(cmds, cmd)
+
 	// Encode or decode current input
-	input := m.textInput.Value()
+	m.updateEncoded()
+
+	return m, tea.Batch(cmds...)
+}
+
+func (m *model) updateEncoded() {
+	input := m.textarea.Value()
 	if input != "" {
 		if m.isDecodeMode {
 			decoded, err := m.encoder.Decode(input)
 			if err != nil {
 				m.decodeError = err.Error()
 				m.encoded = ""
+				m.viewport.SetContent(errorStyle.Render("Error: " + m.decodeError))
 			} else {
 				m.encoded = decoded
 				m.decodeError = ""
+				m.viewport.SetContent(WrapText(m.encoded, m.viewport.Width-2))
 			}
 		} else {
 			m.encoded = m.encoder.Encode(input)
 			m.decodeError = ""
+			m.viewport.SetContent(WrapText(m.encoded, m.viewport.Width-2))
 		}
 	} else {
 		m.encoded = ""
 		m.decodeError = ""
+		m.viewport.SetContent(helpStyle.Render("(empty)"))
 	}
-
-	return m, cmd
 }
 
 func (m model) View() string {
+	// If the encoder menu is open, render it as a centered modal overlay
+	if m.showEncoderMenu {
+		var menuBuilder strings.Builder
+		menuBuilder.WriteString(titleStyle.Render("Select Encoder") + "\n\n")
+		for i, opt := range EncoderNames {
+			if i == m.encoderIndex {
+				menuBuilder.WriteString(menuSelectedStyle.Render(" > " + opt + " "))
+			} else {
+				menuBuilder.WriteString("   " + opt + " ")
+			}
+			if i < len(EncoderNames)-1 {
+				menuBuilder.WriteString("\n")
+			}
+		}
+		menuBuilder.WriteString("\n\n" + helpStyle.Render("Press Enter to select, Esc to cancel"))
+
+		menuContent := boxStyle.Render(menuBuilder.String())
+
+		return lipgloss.Place(
+			m.width,
+			m.height,
+			lipgloss.Center,
+			lipgloss.Center,
+			menuContent,
+		)
+	}
+
+	// Otherwise, render the main UI
 	var b strings.Builder
 
 	// Title
@@ -204,7 +256,7 @@ func (m model) View() string {
 	b.WriteString(title)
 	b.WriteString("\n\n")
 
-	// Current encoder info (use keybinding constant)
+	// Current encoder info
 	modeStr := "Encode"
 	if m.isDecodeMode {
 		modeStr = "Decode"
@@ -217,7 +269,7 @@ func (m model) View() string {
 	inputLabel := labelStyle.Render("Text:")
 	b.WriteString(inputLabel)
 	b.WriteString("\n")
-	b.WriteString(m.textInput.View())
+	b.WriteString(m.textarea.View())
 	b.WriteString("\n\n")
 
 	// Encoded section
@@ -230,17 +282,8 @@ func (m model) View() string {
 	}
 	b.WriteString("\n")
 
-	// Show error if decoding failed
-	if m.decodeError != "" {
-		b.WriteString(errorStyle.Render("Error: " + m.decodeError))
-	} else if m.encoded != "" {
-		// Sanitize display text to remove non-printable characters
-		wrapped := WrapText(m.encoded, 65)
-		encodedBox := encodedStyle.Render(wrapped)
-		b.WriteString(encodedBox)
-	} else {
-		b.WriteString(helpStyle.Render("(empty)"))
-	}
+	// Viewport for encoded content
+	b.WriteString(m.viewport.View())
 
 	b.WriteString("\n\n")
 
@@ -250,7 +293,7 @@ func (m model) View() string {
 		b.WriteString("\n\n")
 	}
 
-	// Help text (built from keybinding constants)
+	// Help text
 	helpStr := fmt.Sprintf(
 		"Press %s to copy to clipboard. Press %s to clear. Press %s to toggle decode. Press %s or %s to exit.",
 		KEY_Copy,
@@ -261,33 +304,15 @@ func (m model) View() string {
 	)
 	b.WriteString(helpStyle.Render(helpStr))
 
-	// If encoder menu open, render it below the help
-	if m.showEncoderMenu {
-		var menuBuilder strings.Builder
-		for i, opt := range EncoderNames {
-			if i == m.encoderIndex {
-				menuBuilder.WriteString(menuSelectedStyle.Render(opt))
-			} else {
-				menuBuilder.WriteString(opt)
-			}
-			if i < len(EncoderNames)-1 {
-				menuBuilder.WriteString("\n")
-			}
-		}
-		b.WriteString("\n\n")
-		b.WriteString(menuStyle.Render(menuBuilder.String()))
-		b.WriteString("\n")
-	}
+	// Main UI content
+	mainContent := boxStyle.Width(m.width - 4).Render(b.String())
 
-	// Wrap in box
-	content := boxStyle.Render(b.String())
-
-	// Center the content
 	return lipgloss.Place(
 		m.width,
 		m.height,
 		lipgloss.Center,
 		lipgloss.Center,
-		content,
+		mainContent,
 	)
 }
+

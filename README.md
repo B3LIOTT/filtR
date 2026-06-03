@@ -1,6 +1,6 @@
 # filtR
 
-filtR is a simple interactive encoding tool to build encoded payloads (and hopefully bypass filters).
+filtR is a simple vibecoded interactive encoding tool to build encoded payloads (and hopefully bypass filters).
 
 # Build and setup
 
