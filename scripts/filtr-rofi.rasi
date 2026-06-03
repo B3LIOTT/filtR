@@ -1,0 +1,85 @@
+/**
+ * filtR
+*/
+
+* {
+    bg-color:            #1a1a1a;
+    bg-alt:              #1a1a2e;
+    fg-color:            #ffffff;
+    accent-cyan:         #00D9FF;
+    accent-magenta:      #FF88FF;
+    accent-green:        #00FF88;
+    accent-yellow:       #FFD700;
+    border-white:        #ffffff;
+    
+    background-color:    transparent;
+    text-color:          @fg-color;
+    font:                "JetBrainsMono Nerd Font 12";
+}
+
+window {
+    width:               50em;
+    height:              35em;
+    background-color:    @bg-color;
+    border:              2px;
+    border-color:        @border-white;
+    border-radius:       12px;
+}
+
+mainbox {
+    padding:             0;
+    children:            [ "inputbar", "listview", "message" ];
+}
+
+/* ---- Input ---- */
+inputbar {
+    padding:             1.5em;
+    background-color:    @bg-alt;
+    children:            [ "prompt", "entry" ];
+    border:              0 0 2px 0;
+    border-color:        @accent-cyan;
+}
+
+prompt {
+    text-color:          @accent-yellow;
+    font:                "JetBrainsMono Nerd Font Bold 14";
+}
+
+entry {
+    text-color:          @accent-cyan;
+}
+
+/* ---- Listview (Short for Algo Selection) ---- */
+listview {
+    padding:             0.5em 1em;
+    columns:             1;
+    lines:               5;
+    fixed-height:        false;
+}
+
+element {
+    padding:             0.4em;
+    border-radius:       4px;
+}
+
+element selected {
+    background-color:    @accent-cyan;
+    text-color:          @bg-color;
+}
+
+/* ---- Message (The "Textarea" Output) ---- */
+message {
+    padding:             1.5em;
+    background-color:    @bg-alt;
+    border:              2px 0 0 0;
+    border-color:        @border-white;
+    /* This makes the message area expand to fill space */
+    expand:              true;
+}
+
+textbox {
+    text-color:          @accent-magenta;
+    font:                "JetBrainsMono Nerd Font Bold 14";
+    vertical-align:      0;
+    horizontal-align:    0;
+}

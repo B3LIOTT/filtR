@@ -43,7 +43,7 @@ func Base64Encoder() Encoder {
 			if err != nil {
 				return "", err
 			}
-			return bytesToSafeString(decoded), nil
+			return BytesToSafeString(decoded), nil
 		},
 	}
 }

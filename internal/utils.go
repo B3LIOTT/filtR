@@ -28,8 +28,8 @@ func WrapText(text string, width int) string {
 	return result.String()
 }
 
-// bytesToSafeString converts bytes to string, replacing non-printable chars
-func bytesToSafeString(data []byte) string {
+// BytesToSafeString converts bytes to string, replacing non-printable chars
+func BytesToSafeString(data []byte) string {
 	var result strings.Builder
 	for _, b := range data {
 		if b == '\n' {
